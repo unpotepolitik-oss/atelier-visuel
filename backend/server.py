@@ -417,7 +417,72 @@ async def refresh_token(request: Request, response: Response):
 
 
 # ------------------------ Generation routes ---------------------------
-@api_router.post("/generations", response_model=GenerationPublic)
+async def run_pipeline(gen_id: str, user_id: str, image_b64: str):
+    """Background task: generate 4 variants and persist to storage + DB."""
+    try:
+        tasks = [
+            generate_variant(key, image_b64, session_id=gen_id)
+            for key in VARIANT_PROMPTS.keys()
+        ]
+        results = await asyncio.gather(*tasks)
+
+        variants: List[dict] = []
+        for key, img_bytes, err in results:
+            if img_bytes is None:
+                variants.append(
+                    {
+                        "key": key,
+                        "label": VARIANT_LABELS[key],
+                        "storage_path": "",
+                        "status": "failed",
+                        "error": err or "Erreur inconnue",
+                    }
+                )
+                continue
+            path = f"{APP_NAME}/generations/{user_id}/{gen_id}/{key}.png"
+            try:
+                put_object(path, img_bytes, "image/png")
+                variants.append(
+                    {
+                        "key": key,
+                        "label": VARIANT_LABELS[key],
+                        "storage_path": path,
+                        "status": "done",
+                        "error": None,
+                    }
+                )
+            except Exception:  # noqa: BLE001
+                logger.exception("variant upload %s failed", key)
+                variants.append(
+                    {
+                        "key": key,
+                        "label": VARIANT_LABELS[key],
+                        "storage_path": "",
+                        "status": "failed",
+                        "error": "Échec de l'enregistrement",
+                    }
+                )
+
+        final_status = "done" if any(v["status"] == "done" for v in variants) else "failed"
+        await db.generations.update_one(
+            {"id": gen_id},
+            {"$set": {"variants": variants, "status": final_status}},
+        )
+        if final_status == "done":
+            await db.users.update_one(
+                {"id": user_id},
+                {"$inc": {"generation_count": 1}},
+            )
+        logger.info("pipeline %s finished with status %s", gen_id, final_status)
+    except Exception:  # noqa: BLE001
+        logger.exception("pipeline %s crashed", gen_id)
+        await db.generations.update_one(
+            {"id": gen_id},
+            {"$set": {"status": "failed"}},
+        )
+
+
+@api_router.post("/generations", response_model=GenerationPublic, status_code=202)
 async def create_generation(
     file: UploadFile = File(...),
     current: dict = Depends(get_current_user),
@@ -446,77 +511,34 @@ async def create_generation(
         logger.exception("original upload failed")
         raise HTTPException(status_code=500, detail="Échec de l'enregistrement de l'image")
 
-    # Prepare record
+    # Persist record with placeholder variants (status=processing)
     gen_id = str(uuid.uuid4())
     now_iso = datetime.now(timezone.utc).isoformat()
+    placeholder_variants = [
+        {
+            "key": key,
+            "label": VARIANT_LABELS[key],
+            "storage_path": "",
+            "status": "processing",
+            "error": None,
+        }
+        for key in VARIANT_PROMPTS.keys()
+    ]
     record = {
         "id": gen_id,
         "user_id": current["id"],
         "original_path": original_path,
         "original_filename": file.filename or f"upload.{ext}",
-        "variants": [],
+        "variants": placeholder_variants,
         "created_at": now_iso,
         "status": "processing",
     }
-    await db.generations.insert_one(dict(record))  # copy to avoid _id mutation
+    await db.generations.insert_one(dict(record))
 
-    # Run 4 variants in parallel
+    # Kick off pipeline in background, return immediately
     image_b64 = base64.b64encode(raw).decode("utf-8")
-    tasks = [
-        generate_variant(key, image_b64, session_id=gen_id)
-        for key in VARIANT_PROMPTS.keys()
-    ]
-    results = await asyncio.gather(*tasks)
+    asyncio.create_task(run_pipeline(gen_id, current["id"], image_b64))
 
-    variants: List[dict] = []
-    for key, img_bytes, err in results:
-        if img_bytes is None:
-            variants.append(
-                {
-                    "key": key,
-                    "label": VARIANT_LABELS[key],
-                    "storage_path": "",
-                    "status": "failed",
-                    "error": err or "Erreur inconnue",
-                }
-            )
-            continue
-        path = f"{APP_NAME}/generations/{current['id']}/{gen_id}/{key}.png"
-        try:
-            put_object(path, img_bytes, "image/png")
-            variants.append(
-                {
-                    "key": key,
-                    "label": VARIANT_LABELS[key],
-                    "storage_path": path,
-                    "status": "done",
-                    "error": None,
-                }
-            )
-        except Exception:  # noqa: BLE001
-            logger.exception("variant upload %s failed", key)
-            variants.append(
-                {
-                    "key": key,
-                    "label": VARIANT_LABELS[key],
-                    "storage_path": "",
-                    "status": "failed",
-                    "error": "Échec de l'enregistrement",
-                }
-            )
-
-    final_status = "done" if any(v["status"] == "done" for v in variants) else "failed"
-
-    await db.generations.update_one(
-        {"id": gen_id},
-        {"$set": {"variants": variants, "status": final_status}},
-    )
-    await db.users.update_one(
-        {"id": current["id"]},
-        {"$inc": {"generation_count": 1}},
-    )
-
-    record.update({"variants": variants, "status": final_status})
     return record
 
 

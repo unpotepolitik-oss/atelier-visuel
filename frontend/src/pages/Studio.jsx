@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import UploadDropzone from "../components/UploadDropzone";
@@ -21,34 +21,68 @@ export default function Studio() {
   const [running, setRunning] = useState(false);
   const [step, setStep] = useState(0);
   const navigate = useNavigate();
+  const pollRef = useRef(null);
+
+  useEffect(() => () => {
+    if (pollRef.current) clearInterval(pollRef.current);
+  }, []);
 
   const handleFile = (f) => {
     setFile(f);
     setPreview(URL.createObjectURL(f));
   };
 
+  const pollStatus = (genId) => {
+    let tick = 0;
+    return new Promise((resolve, reject) => {
+      pollRef.current = setInterval(async () => {
+        tick += 1;
+        try {
+          const { data } = await api.get(`/generations/${genId}`);
+          // Step progression: 1 at start, up to 3 while processing, 4 when done
+          setStep((s) => (data.status === "done" || data.status === "failed" ? STEPS.length : Math.min(3, Math.max(s, 1 + Math.floor(tick / 5)))));
+          if (data.status !== "processing") {
+            clearInterval(pollRef.current);
+            pollRef.current = null;
+            resolve(data);
+          }
+        } catch (err) {
+          // transient errors are ok; hard fail only after ~5 min
+          if (tick > 100) {
+            clearInterval(pollRef.current);
+            pollRef.current = null;
+            reject(err);
+          }
+        }
+      }, 3500);
+    });
+  };
+
   const start = async () => {
     if (!file) return;
     setRunning(true);
     setStep(1);
-    // Simulate progress markers while the real backend does the job
-    const progress = setInterval(() => {
-      setStep((s) => (s < 3 ? s + 1 : s));
-    }, 4500);
     try {
       const fd = new FormData();
       fd.append("file", file);
       const { data } = await api.post("/generations", fd, {
         headers: { "Content-Type": "multipart/form-data" },
-        timeout: 180000,
+        timeout: 60000,
       });
-      clearInterval(progress);
+      setStep(2);
+      // Poll for completion
+      const final = await pollStatus(data.id);
       setStep(STEPS.length);
       await refreshUser();
-      toast.success("Série prête.");
-      navigate(`/resultats/${data.id}`);
+      if (final.status === "done") {
+        toast.success("Série prête.");
+        navigate(`/resultats/${final.id}`);
+      } else {
+        toast.error("La production n'a pas abouti. Votre quota est peut-être épuisé.");
+        setRunning(false);
+        setStep(0);
+      }
     } catch (err) {
-      clearInterval(progress);
       toast.error(formatApiError(err));
       setRunning(false);
       setStep(0);
@@ -72,13 +106,14 @@ export default function Studio() {
           </div>
           <div className="flex items-center gap-3 bg-surfacelight border border-surfaceborder rounded-md px-4 py-3 text-xs text-mutedink">
             <Info size={16} weight="duotone" className="text-accentblue" />
-            Séries produites : <span className="text-anthracite font-medium" data-testid="studio-user-count">{user?.generation_count ?? 0}</span>
+            Séries produites :{" "}
+            <span className="text-anthracite font-medium" data-testid="studio-user-count">
+              {user?.generation_count ?? 0}
+            </span>
           </div>
         </div>
 
-        {!preview && (
-          <UploadDropzone onFile={handleFile} disabled={running} />
-        )}
+        {!preview && <UploadDropzone onFile={handleFile} disabled={running} />}
 
         {preview && (
           <div className="grid md:grid-cols-2 gap-8">
@@ -134,7 +169,7 @@ export default function Studio() {
                               : "border-surfaceborder text-mutedink"
                           }`}
                         >
-                          {done ? "✓".replace("✓", "·") : i + 1}
+                          {done ? "·" : i + 1}
                         </span>
                         <span className={`text-sm ${done || current ? "text-anthracite" : "text-mutedink"}`}>
                           {s}
@@ -155,7 +190,7 @@ export default function Studio() {
                   </button>
                 )}
                 {running && (
-                  <div className="mt-8 flex items-center gap-3 text-sm text-mutedink">
+                  <div className="mt-8 flex items-center gap-3 text-sm text-mutedink" data-testid="studio-running-indicator">
                     <div className="h-4 w-4 border-2 border-surfaceborder border-t-accentblue rounded-full animate-spin" />
                     Traitement en cours…
                   </div>
