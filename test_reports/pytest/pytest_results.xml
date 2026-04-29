@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="6" failures="0" skipped="0" tests="16" time="62.030" timestamp="2026-04-29T23:24:53.772478+00:00" hostname="agent-env-3779e2f0-b26d-4cd0-94a9-ada7745db8fa"><testcase classname="backend.tests.backend_test" name="test_health" time="0.214" /><testcase classname="backend.tests.backend_test" name="test_register_duplicate" time="0.332" /><testcase classname="backend.tests.backend_test" name="test_login_admin" time="0.272" /><testcase classname="backend.tests.backend_test" name="test_login_wrong_password" time="0.269" /><testcase classname="backend.tests.backend_test" name="test_me_with_bearer" time="0.055" /><testcase classname="backend.tests.backend_test" name="test_me_without_auth" time="0.112" /><testcase classname="backend.tests.backend_test" name="test_logout" time="0.127" /><testcase classname="backend.tests.backend_test" name="test_generation_rejects_non_image" time="0.106" /><testcase classname="backend.tests.backend_test" name="test_generation_rejects_unauth" time="0.157" /><testcase classname="backend.tests.backend_test" name="test_list_generations_empty_or_list" time="0.114" /><testcase classname="backend.tests.backend_test" name="test_generation_response_shape" time="60.119"><error message="failed on setup with &quot;AssertionError: Generation failed: 502 The preview environment is not responding. It may be starting up.&#10;  &#10;assert 502 == 200&#10; +  where 502 = &lt;Response [502]&gt;.status_code&quot;">backend/tests/backend_test.py:115: in generation
+    assert r.status_code == 200, f"Generation failed: {r.status_code} {r.text[:300]}"
+E   AssertionError: Generation failed: 502 The preview environment is not responding. It may be starting up.
+E     
+E   assert 502 == 200
+E    +  where 502 = &lt;Response [502]&gt;.status_code</error></testcase><testcase classname="backend.tests.backend_test" name="test_get_generation_by_id" time="0.000"><error message="failed on setup with &quot;AssertionError: Generation failed: 502 The preview environment is not responding. It may be starting up.&#10;  &#10;assert 502 == 200&#10; +  where 502 = &lt;Response [502]&gt;.status_code&quot;">backend/tests/backend_test.py:115: in generation
+    assert r.status_code == 200, f"Generation failed: {r.status_code} {r.text[:300]}"
+E   AssertionError: Generation failed: 502 The preview environment is not responding. It may be starting up.
+E     
+E   assert 502 == 200
+E    +  where 502 = &lt;Response [502]&gt;.status_code</error></testcase><testcase classname="backend.tests.backend_test" name="test_list_generations_admin" time="0.000"><error message="failed on setup with &quot;AssertionError: Generation failed: 502 The preview environment is not responding. It may be starting up.&#10;  &#10;assert 502 == 200&#10; +  where 502 = &lt;Response [502]&gt;.status_code&quot;">backend/tests/backend_test.py:115: in generation
+    assert r.status_code == 200, f"Generation failed: {r.status_code} {r.text[:300]}"
+E   AssertionError: Generation failed: 502 The preview environment is not responding. It may be starting up.
+E     
+E   assert 502 == 200
+E    +  where 502 = &lt;Response [502]&gt;.status_code</error></testcase><testcase classname="backend.tests.backend_test" name="test_file_serve_requires_auth" time="0.000"><error message="failed on setup with &quot;AssertionError: Generation failed: 502 The preview environment is not responding. It may be starting up.&#10;  &#10;assert 502 == 200&#10; +  where 502 = &lt;Response [502]&gt;.status_code&quot;">backend/tests/backend_test.py:115: in generation
+    assert r.status_code == 200, f"Generation failed: {r.status_code} {r.text[:300]}"
+E   AssertionError: Generation failed: 502 The preview environment is not responding. It may be starting up.
+E     
+E   assert 502 == 200
+E    +  where 502 = &lt;Response [502]&gt;.status_code</error></testcase><testcase classname="backend.tests.backend_test" name="test_file_serve_with_query_auth" time="0.000"><error message="failed on setup with &quot;AssertionError: Generation failed: 502 The preview environment is not responding. It may be starting up.&#10;  &#10;assert 502 == 200&#10; +  where 502 = &lt;Response [502]&gt;.status_code&quot;">backend/tests/backend_test.py:115: in generation
+    assert r.status_code == 200, f"Generation failed: {r.status_code} {r.text[:300]}"
+E   AssertionError: Generation failed: 502 The preview environment is not responding. It may be starting up.
+E     
+E   assert 502 == 200
+E    +  where 502 = &lt;Response [502]&gt;.status_code</error></testcase><testcase classname="backend.tests.backend_test" name="test_file_serve_cross_user_forbidden" time="0.000"><error message="failed on setup with &quot;AssertionError: Generation failed: 502 The preview environment is not responding. It may be starting up.&#10;  &#10;assert 502 == 200&#10; +  where 502 = &lt;Response [502]&gt;.status_code&quot;">backend/tests/backend_test.py:115: in generation
+    assert r.status_code == 200, f"Generation failed: {r.status_code} {r.text[:300]}"
+E   AssertionError: Generation failed: 502 The preview environment is not responding. It may be starting up.
+E     
+E   assert 502 == 200
+E    +  where 502 = &lt;Response [502]&gt;.status_code</error></testcase></testsuite></testsuites>

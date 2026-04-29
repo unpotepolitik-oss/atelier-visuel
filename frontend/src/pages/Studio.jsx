@@ -1,0 +1,170 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import Navbar from "../components/Navbar";
+import UploadDropzone from "../components/UploadDropzone";
+import { api, formatApiError } from "../lib/api";
+import { useAuth } from "../contexts/AuthContext";
+import { toast } from "sonner";
+import { ArrowRight, Info } from "@phosphor-icons/react";
+
+const STEPS = [
+  "Préparation du fichier",
+  "Analyse du produit",
+  "Génération des déclinaisons",
+  "Finalisation",
+];
+
+export default function Studio() {
+  const { user, refreshUser } = useAuth();
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [running, setRunning] = useState(false);
+  const [step, setStep] = useState(0);
+  const navigate = useNavigate();
+
+  const handleFile = (f) => {
+    setFile(f);
+    setPreview(URL.createObjectURL(f));
+  };
+
+  const start = async () => {
+    if (!file) return;
+    setRunning(true);
+    setStep(1);
+    // Simulate progress markers while the real backend does the job
+    const progress = setInterval(() => {
+      setStep((s) => (s < 3 ? s + 1 : s));
+    }, 4500);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const { data } = await api.post("/generations", fd, {
+        headers: { "Content-Type": "multipart/form-data" },
+        timeout: 180000,
+      });
+      clearInterval(progress);
+      setStep(STEPS.length);
+      await refreshUser();
+      toast.success("Série prête.");
+      navigate(`/resultats/${data.id}`);
+    } catch (err) {
+      clearInterval(progress);
+      toast.error(formatApiError(err));
+      setRunning(false);
+      setStep(0);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-white">
+      <Navbar />
+
+      <main className="flex-1 max-w-6xl w-full mx-auto px-6 lg:px-12 py-12">
+        <div className="flex flex-col md:flex-row md:items-end md:justify-between mb-10 gap-4">
+          <div>
+            <p className="eyebrow">Atelier de production</p>
+            <h1 className="font-display text-4xl sm:text-5xl text-anthracite mt-3">
+              Lancez une nouvelle série.
+            </h1>
+            <p className="text-sm text-mutedink mt-3 max-w-lg">
+              Déposez une image. Nous produisons quatre déclinaisons prêtes à publier.
+            </p>
+          </div>
+          <div className="flex items-center gap-3 bg-surfacelight border border-surfaceborder rounded-md px-4 py-3 text-xs text-mutedink">
+            <Info size={16} weight="duotone" className="text-accentblue" />
+            Séries produites : <span className="text-anthracite font-medium" data-testid="studio-user-count">{user?.generation_count ?? 0}</span>
+          </div>
+        </div>
+
+        {!preview && (
+          <UploadDropzone onFile={handleFile} disabled={running} />
+        )}
+
+        {preview && (
+          <div className="grid md:grid-cols-2 gap-8">
+            <div>
+              <p className="eyebrow mb-3">Image source</p>
+              <div className="card-sharp overflow-hidden">
+                <img
+                  src={preview}
+                  alt="Aperçu"
+                  className="w-full aspect-square object-cover"
+                  data-testid="studio-preview-img"
+                />
+              </div>
+              {!running && (
+                <div className="mt-5 flex gap-3">
+                  <button
+                    onClick={() => {
+                      setFile(null);
+                      setPreview(null);
+                    }}
+                    className="btn-outline py-2 px-4 text-xs"
+                    data-testid="studio-change-file-btn"
+                  >
+                    Changer d'image
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <p className="eyebrow mb-3">Production</p>
+              <div className="card-sharp p-8">
+                <h3 className="font-display text-2xl text-anthracite mb-2">
+                  {running ? "Production en cours" : "Prêt à produire"}
+                </h3>
+                <p className="text-sm text-mutedink mb-8">
+                  {running
+                    ? "Restez sur cette page. Cela prend généralement entre 40 et 90 secondes."
+                    : "Quatre rendus seront préparés simultanément."}
+                </p>
+                <ul className="space-y-4">
+                  {STEPS.map((s, i) => {
+                    const done = step > i;
+                    const current = running && step === i + 1;
+                    return (
+                      <li key={s} className="flex items-center gap-4" data-testid={`studio-step-${i}`}>
+                        <span
+                          className={`h-6 w-6 rounded-full border flex items-center justify-center text-xs transition-all ${
+                            done
+                              ? "bg-accentblue border-accentblue text-white"
+                              : current
+                              ? "border-accentblue text-accentblue animate-pulse"
+                              : "border-surfaceborder text-mutedink"
+                          }`}
+                        >
+                          {done ? "✓".replace("✓", "·") : i + 1}
+                        </span>
+                        <span className={`text-sm ${done || current ? "text-anthracite" : "text-mutedink"}`}>
+                          {s}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {!running && (
+                  <button
+                    onClick={start}
+                    className="btn-primary w-full mt-8"
+                    data-testid="studio-start-btn"
+                  >
+                    Produire les quatre rendus
+                    <ArrowRight size={16} weight="bold" />
+                  </button>
+                )}
+                {running && (
+                  <div className="mt-8 flex items-center gap-3 text-sm text-mutedink">
+                    <div className="h-4 w-4 border-2 border-surfaceborder border-t-accentblue rounded-full animate-spin" />
+                    Traitement en cours…
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
