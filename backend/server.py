@@ -30,6 +30,7 @@ from fastapi import (
     Depends,
     FastAPI,
     File,
+    Form,
     Header,
     HTTPException,
     Query,
@@ -37,10 +38,14 @@ from fastapi import (
     Response,
     UploadFile,
 )
-from fastapi.responses import Response as FastAPIResponse
+from fastapi.responses import Response as FastAPIResponse, StreamingResponse
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
+import io
+import json as jsonlib
+import re
+import zipfile
 
 from emergentintegrations.llm.chat import LlmChat, UserMessage, ImageContent
 
@@ -243,41 +248,86 @@ class GenerationPublic(BaseModel):
 # ----------------------------------------------------------------------
 # Gemini Nano Banana image pipeline
 # ----------------------------------------------------------------------
+# Each module has its own prompt. The realistic_mannequin prompt is built
+# dynamically because users can customise environment, gender and skin tone.
+GHOST_MANNEQUIN_PROMPT = (
+    "Render this exact garment as a professional GHOST MANNEQUIN / INVISIBLE 3D MANNEQUIN "
+    "photograph for a premium e-commerce catalog. The clothing must appear as if worn by an "
+    "invisible 3D body: fully three-dimensional, with natural volume, drape and shape — "
+    "shoulders, chest, waist, sleeves filled out — but with absolutely NO body, head, hands, "
+    "limbs, skin, hair or face visible anywhere. The neckline, sleeve openings and bottom "
+    "hem must show the inside of the garment, creating a hollow 3D effect. "
+    "Place the result on a clean, neutral seamless studio backdrop (light grey or white) "
+    "with soft directional studio lighting and a subtle natural shadow underneath. "
+    "Preserve the original product's exact colors, fabric textures, stitching, seams, "
+    "buttons, zippers, labels and logos with absolute fidelity. "
+    "Do NOT simply rotate, tilt or display the flat image. Reconstruct the 3D worn shape. "
+    "No text, no watermarks, no decorative props, no body parts."
+)
+
+LIFESTYLE_PROMPT = (
+    "Place this exact product inside a premium lifestyle scene that tells a story: a warm, "
+    "natural environment with soft ambient lighting, shallow depth of field, and subtle "
+    "contextual props that suit the product. Preserve the product's geometry, colors, and "
+    "branding with absolute fidelity. Cinematic editorial feel, photorealistic, no text, "
+    "no watermarks, no artificial artifacts."
+)
+
+RECOLOR_PROMPT = (
+    "Produce an alternate color variant of this exact product. Change only the main body "
+    "color to a bold, desirable alternative shade. Preserve every texture, stitching, "
+    "logo, label, reflection, and highlight. Keep the same pose, composition, and lighting. "
+    "Photorealistic result, no text, no watermarks."
+)
+
+ENHANCEMENT_PROMPT = (
+    "Enhance this product photograph to studio quality. Improve lighting uniformity, "
+    "boost micro-contrast and sharpness, remove imperfections and sensor noise, clean the "
+    "background, and upscale fine details. Preserve the product's exact identity, colors, "
+    "and composition. Photorealistic result, no text, no watermarks."
+)
+
+
+def realistic_mannequin_prompt(
+    gender: Optional[str] = None,
+    skin_tone: Optional[str] = None,
+    environment: Optional[str] = None,
+) -> str:
+    """Build a dynamic prompt for the realistic mannequin module based on user choices."""
+    g = (gender or "").lower().strip()
+    gender_phrase = {
+        "femme": "a female human model",
+        "homme": "a male human model",
+    }.get(g, "a realistic human model")
+
+    skin_phrase = ""
+    if skin_tone:
+        skin_phrase = f" The model has {skin_tone.strip().lower()} skin."
+
+    env = (environment or "").lower().strip()
+    env_phrase = {
+        "studio": "a clean neutral studio backdrop with soft even lighting",
+        "exterieur": "a natural outdoor setting with soft daylight and gentle bokeh",
+        "extérieur": "a natural outdoor setting with soft daylight and gentle bokeh",
+        "urbain": "a stylish urban street setting with diffused city light",
+        "minimaliste": "a minimalist architectural background with controlled lighting",
+    }.get(env, "a clean neutral studio backdrop with soft even lighting")
+
+    return (
+        f"Place this exact garment or product on {gender_phrase} with a natural editorial "
+        f"pose and realistic proportions, photographed in {env_phrase}.{skin_phrase} "
+        "Preserve every detail of the product — colors, fabric textures, stitching, labels, "
+        "logos, and proportions — with absolute fidelity. Photorealistic e-commerce quality, "
+        "credible model, no text, no watermarks, no decorative props."
+    )
+
+
 VARIANT_PROMPTS = {
-    "realistic_mannequin": (
-        "Place this exact garment or product on a realistic human model with a natural pose "
-        "and proportions, in a clean neutral studio environment with even lighting. The model "
-        "should look credible and editorial. Preserve every detail of the product — colors, "
-        "fabric textures, stitching, labels, logos, and proportions — with absolute fidelity. "
-        "Photorealistic e-commerce style. No text, no watermarks, no decorative props."
-    ),
-    "ghost_mannequin": (
-        "Retouch this product photograph. Remove the background completely and replace it "
-        "with a clean, seamless, pure white studio backdrop. If the item is an apparel piece, "
-        "render it as a ghost mannequin effect (worn shape with invisible wearer). "
-        "Preserve the original product colors, fabric textures, stitching, labels, and logos "
-        "with absolute fidelity. Do not add text, watermarks, props, or decorative elements. "
-        "Deliver a premium e-commerce packshot on white."
-    ),
-    "lifestyle": (
-        "Place this exact product inside a premium lifestyle scene that tells a story: a warm, "
-        "natural environment with soft ambient lighting, shallow depth of field, and subtle "
-        "contextual props that suit the product. Preserve the product's geometry, colors, and "
-        "branding with absolute fidelity. Cinematic editorial feel, photorealistic, no text, "
-        "no watermarks, no artificial artifacts."
-    ),
-    "recolor": (
-        "Produce an alternate color variant of this exact product. Change only the main body "
-        "color to a bold, desirable alternative shade. Preserve every texture, stitching, "
-        "logo, label, reflection, and highlight. Keep the same pose, composition, and lighting. "
-        "Photorealistic result, no text, no watermarks."
-    ),
-    "enhancement": (
-        "Enhance this product photograph to studio quality. Improve lighting uniformity, "
-        "boost micro-contrast and sharpness, remove imperfections and sensor noise, clean the "
-        "background, and upscale fine details. Preserve the product's exact identity, colors, "
-        "and composition. Photorealistic result, no text, no watermarks."
-    ),
+    "realistic_mannequin": realistic_mannequin_prompt(),  # default; overridden per-call
+    "ghost_mannequin": GHOST_MANNEQUIN_PROMPT,
+    "lifestyle": LIFESTYLE_PROMPT,
+    "recolor": RECOLOR_PROMPT,
+    "enhancement": ENHANCEMENT_PROMPT,
 }
 
 VARIANT_LABELS = {
@@ -288,9 +338,132 @@ VARIANT_LABELS = {
     "enhancement": "Embellissement",
 }
 
+# Negative prompt appended to EVERY prompt to guard against the most common
+# Nano Banana failure modes (artifact zones, added text, altered colors, etc.).
+NEGATIVE_PROMPT = (
+    "\n\n[STRICT CONSTRAINTS — do NOT violate any of these]:\n"
+    "- DO NOT modify the product itself, its proportions, geometry, or details.\n"
+    "- DO NOT alter the original product colors, materials, or branding.\n"
+    "- DO NOT add any text, watermark, logo, signature, label or pattern.\n"
+    "- DO NOT introduce visual artifacts, blurry zones, glitches, distortions or duplicates.\n"
+    "- DO NOT remove or hide any element of the product itself.\n"
+    "- Only modify what is explicitly requested above."
+)
 
-async def generate_variant(
+
+def with_negative(prompt: str) -> str:
+    """Append the global negative prompt to a base prompt."""
+    return prompt.rstrip() + NEGATIVE_PROMPT
+
+
+# Watermark removal — completely separate workflow (multi-image batch).
+WATERMARK_REMOVAL_PROMPT = (
+    "Remove ALL watermarks, logos, copyright marks, brand stamps and overlay text "
+    "from this product image while perfectly preserving the underlying product, its "
+    "colors, textures, proportions, lighting and the rest of the scene. Reconstruct "
+    "any pixels covered by watermarks using the surrounding context as reference, "
+    "with photorealistic accuracy. Output a clean, e-commerce-ready image of the "
+    "product with no overlays at all."
+)
+
+# Color palette → display label + Nano Banana hint
+COLOR_CHOICES: dict = {
+    "noir":       "deep elegant black",
+    "blanc":      "pure premium white",
+    "rouge":      "vibrant rich red",
+    "bleu":       "deep electric blue",
+    "vert":       "forest green",
+    "jaune":      "warm mustard yellow",
+    "rose":       "soft dusty pink",
+    "violet":     "deep royal purple",
+    "marron":     "warm chocolate brown",
+    "beige":      "soft camel beige",
+    "gris":       "premium charcoal grey",
+    "orange":     "warm terracotta orange",
+}
+
+
+def _slug(s: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", s.lower()).strip("_") or "color"
+
+
+def build_variant_specs(
+    service: Optional[str],
+    *,
+    custom_prompt: Optional[str] = None,
+    colors: Optional[List[str]] = None,
+    gender: Optional[str] = None,
+    skin_tone: Optional[str] = None,
+    environment: Optional[str] = None,
+) -> List[dict]:
+    """
+    Return a list of variant specifications: {key, label, prompt}.
+
+    - service None → all 5 modules (legacy "catalog" mode)
+    - service single → only that module, with module-specific options
+    - service "recolor" with multiple colors → one variant per color
+    """
+    specs: List[dict] = []
+
+    def push(key: str, label: str, prompt: str):
+        specs.append({"key": key, "label": label, "prompt": with_negative(prompt)})
+
+    if service is None:
+        # Catalog mode: produce all 5 standard variants (no per-module options).
+        push("realistic_mannequin", VARIANT_LABELS["realistic_mannequin"], realistic_mannequin_prompt())
+        push("ghost_mannequin", VARIANT_LABELS["ghost_mannequin"], GHOST_MANNEQUIN_PROMPT)
+        push("lifestyle", VARIANT_LABELS["lifestyle"], LIFESTYLE_PROMPT)
+        push("recolor", VARIANT_LABELS["recolor"], RECOLOR_PROMPT)
+        push("enhancement", VARIANT_LABELS["enhancement"], ENHANCEMENT_PROMPT)
+        return specs
+
+    if service == "realistic_mannequin":
+        push(
+            "realistic_mannequin",
+            VARIANT_LABELS["realistic_mannequin"],
+            realistic_mannequin_prompt(gender=gender, skin_tone=skin_tone, environment=environment),
+        )
+    elif service == "ghost_mannequin":
+        push("ghost_mannequin", VARIANT_LABELS["ghost_mannequin"], GHOST_MANNEQUIN_PROMPT)
+    elif service == "lifestyle":
+        prompt = LIFESTYLE_PROMPT
+        if custom_prompt:
+            prompt += f"\n\nAdditional creative direction from the user: {custom_prompt[:400]}"
+        push("lifestyle", VARIANT_LABELS["lifestyle"], prompt)
+    elif service == "enhancement":
+        prompt = ENHANCEMENT_PROMPT
+        if custom_prompt:
+            prompt += f"\n\nAdditional creative direction from the user: {custom_prompt[:400]}"
+        push("enhancement", VARIANT_LABELS["enhancement"], prompt)
+    elif service == "recolor":
+        chosen = [c for c in (colors or []) if c]
+        if not chosen:
+            push("recolor", VARIANT_LABELS["recolor"], RECOLOR_PROMPT)
+        else:
+            for raw in chosen[:6]:  # cap at 6 to avoid quota explosion
+                color_label = raw.strip()
+                color_key = _slug(color_label)
+                hint = COLOR_CHOICES.get(color_label.lower(), color_label)
+                prompt = (
+                    f"Produce an exact recolorisation of this product in {hint} "
+                    f"({color_label}). Preserve every texture, stitching, logo, label, "
+                    f"reflection, and highlight. Keep the same pose, composition, and lighting. "
+                    f"Photorealistic result."
+                )
+                push(
+                    f"recolor_{color_key}",
+                    f"Recolorisation — {color_label.title()}",
+                    prompt,
+                )
+    else:
+        raise ValueError("Module inconnu.")
+
+    return specs
+
+
+async def generate_variant_with_prompt(
     variant_key: str,
+    prompt: str,
     image_b64: str,
     session_id: str,
 ) -> tuple[str, Optional[bytes], Optional[str]]:
@@ -307,10 +480,7 @@ async def generate_variant(
         chat.with_model("gemini", "gemini-3.1-flash-image-preview").with_params(
             modalities=["image", "text"]
         )
-        msg = UserMessage(
-            text=VARIANT_PROMPTS[variant_key],
-            file_contents=[ImageContent(image_b64)],
-        )
+        msg = UserMessage(text=prompt, file_contents=[ImageContent(image_b64)])
         _, images = await chat.send_message_multimodal_response(msg)
         if not images:
             return variant_key, None, "Aucune image générée"
@@ -425,22 +595,31 @@ async def refresh_token(request: Request, response: Response):
 
 
 # ------------------------ Generation routes ---------------------------
-async def run_pipeline(gen_id: str, user_id: str, image_b64: str):
-    """Background task: generate 4 variants and persist to storage + DB."""
+async def run_pipeline(
+    gen_id: str,
+    user_id: str,
+    image_b64: str,
+    specs: List[dict],
+):
+    """Background task: generate the requested variants from explicit specs."""
     try:
         tasks = [
-            generate_variant(key, image_b64, session_id=gen_id)
-            for key in VARIANT_PROMPTS.keys()
+            generate_variant_with_prompt(
+                spec["key"], spec["prompt"], image_b64, session_id=gen_id
+            )
+            for spec in specs
         ]
         results = await asyncio.gather(*tasks)
+        spec_by_key = {s["key"]: s for s in specs}
 
         variants: List[dict] = []
         for key, img_bytes, err in results:
+            spec = spec_by_key.get(key, {"label": key})
             if img_bytes is None:
                 variants.append(
                     {
                         "key": key,
-                        "label": VARIANT_LABELS[key],
+                        "label": spec["label"],
                         "storage_path": "",
                         "status": "failed",
                         "error": err or "Erreur inconnue",
@@ -453,7 +632,7 @@ async def run_pipeline(gen_id: str, user_id: str, image_b64: str):
                 variants.append(
                     {
                         "key": key,
-                        "label": VARIANT_LABELS[key],
+                        "label": spec["label"],
                         "storage_path": path,
                         "status": "done",
                         "error": None,
@@ -464,7 +643,7 @@ async def run_pipeline(gen_id: str, user_id: str, image_b64: str):
                 variants.append(
                     {
                         "key": key,
-                        "label": VARIANT_LABELS[key],
+                        "label": spec["label"],
                         "storage_path": "",
                         "status": "failed",
                         "error": "Échec de l'enregistrement",
@@ -493,9 +672,15 @@ async def run_pipeline(gen_id: str, user_id: str, image_b64: str):
 @api_router.post("/generations", response_model=GenerationPublic, status_code=202)
 async def create_generation(
     file: UploadFile = File(...),
+    service: Optional[str] = Form(None),
+    gender: Optional[str] = Form(None),
+    skin_tone: Optional[str] = Form(None),
+    environment: Optional[str] = Form(None),
+    custom_prompt: Optional[str] = Form(None),
+    colors: Optional[str] = Form(None),  # JSON-encoded list of color names
     current: dict = Depends(get_current_user),
 ):
-    # Validate
+    # 1. Validate the file
     allowed = {"image/jpeg", "image/png"}
     if file.content_type not in allowed:
         raise HTTPException(
@@ -512,7 +697,33 @@ async def create_generation(
     if len(raw) < 1024:
         raise HTTPException(status_code=400, detail="Image invalide ou trop petite.")
 
-    # Upload original to storage
+    # 2. Parse colors list if provided (JSON list of strings)
+    color_list: List[str] = []
+    if colors:
+        try:
+            parsed = jsonlib.loads(colors)
+            if isinstance(parsed, list):
+                color_list = [str(c).strip() for c in parsed if str(c).strip()]
+        except Exception:  # noqa: BLE001
+            color_list = [c.strip() for c in colors.split(",") if c.strip()]
+
+    # 3. Build variant specs based on chosen module + options
+    try:
+        specs = build_variant_specs(
+            service=service,
+            custom_prompt=custom_prompt,
+            colors=color_list,
+            gender=gender,
+            skin_tone=skin_tone,
+            environment=environment,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    if not specs:
+        raise HTTPException(status_code=400, detail="Aucun rendu à produire.")
+
+    # 4. Upload original to storage
     ext = {
         "image/jpeg": "jpg",
         "image/png": "png",
@@ -524,18 +735,18 @@ async def create_generation(
         logger.exception("original upload failed")
         raise HTTPException(status_code=500, detail="Échec de l'enregistrement de l'image")
 
-    # Persist record with placeholder variants (status=processing)
+    # 5. Persist generation record with placeholder variants (status=processing)
     gen_id = str(uuid.uuid4())
     now_iso = datetime.now(timezone.utc).isoformat()
     placeholder_variants = [
         {
-            "key": key,
-            "label": VARIANT_LABELS[key],
+            "key": s["key"],
+            "label": s["label"],
             "storage_path": "",
             "status": "processing",
             "error": None,
         }
-        for key in VARIANT_PROMPTS.keys()
+        for s in specs
     ]
     record = {
         "id": gen_id,
@@ -548,9 +759,9 @@ async def create_generation(
     }
     await db.generations.insert_one(dict(record))
 
-    # Kick off pipeline in background, return immediately
+    # 6. Kick off pipeline in background, return immediately (HTTP 202)
     image_b64 = base64.b64encode(raw).decode("utf-8")
-    asyncio.create_task(run_pipeline(gen_id, current["id"], image_b64))
+    asyncio.create_task(run_pipeline(gen_id, current["id"], image_b64, specs))
 
     return record
 
@@ -575,6 +786,364 @@ async def get_generation(gen_id: str, current: dict = Depends(get_current_user))
     if not doc:
         raise HTTPException(status_code=404, detail="Introuvable")
     return doc
+
+
+# ------------------------ Watermark removal --------------------------
+WATERMARK_BATCH_LIMIT = 10
+
+
+class WatermarkItem(BaseModel):
+    key: str
+    original_path: str
+    result_path: str = ""
+    status: str  # processing | done | failed
+    error: Optional[str] = None
+
+
+class WatermarkBatchPublic(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    user_id: str
+    items: List[WatermarkItem]
+    created_at: str
+    status: str
+
+
+async def run_watermark_batch(batch_id: str, user_id: str, jobs: List[dict]):
+    """Background task for watermark removal — processes each image independently."""
+    try:
+        async def process_one(job):
+            try:
+                _, img_bytes, err = await generate_variant_with_prompt(
+                    f"watermark_{job['key']}",
+                    with_negative(WATERMARK_REMOVAL_PROMPT),
+                    job["image_b64"],
+                    session_id=batch_id,
+                )
+                if img_bytes is None:
+                    return job["key"], None, err or "Erreur"
+                path = (
+                    f"{APP_NAME}/watermarks/{user_id}/{batch_id}/{job['key']}.png"
+                )
+                put_object(path, img_bytes, "image/png")
+                return job["key"], path, None
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("watermark item %s failed", job["key"])
+                return job["key"], None, str(exc)[:240]
+
+        results = await asyncio.gather(*(process_one(j) for j in jobs))
+
+        # Update each item's status in the persisted batch
+        items_doc = await db.watermarks.find_one({"id": batch_id}, {"_id": 0})
+        items = items_doc["items"]
+        index_by_key = {it["key"]: i for i, it in enumerate(items)}
+        for key, path, err in results:
+            i = index_by_key[key]
+            if path:
+                items[i]["status"] = "done"
+                items[i]["result_path"] = path
+            else:
+                items[i]["status"] = "failed"
+                items[i]["error"] = err
+
+        any_done = any(it["status"] == "done" for it in items)
+        await db.watermarks.update_one(
+            {"id": batch_id},
+            {"$set": {"items": items, "status": "done" if any_done else "failed"}},
+        )
+        logger.info("watermark batch %s finished", batch_id)
+    except Exception:  # noqa: BLE001
+        logger.exception("watermark batch %s crashed", batch_id)
+        await db.watermarks.update_one(
+            {"id": batch_id}, {"$set": {"status": "failed"}}
+        )
+
+
+@api_router.post("/watermarks/batch", response_model=WatermarkBatchPublic, status_code=202)
+async def create_watermark_batch(
+    files: List[UploadFile] = File(...),
+    current: dict = Depends(get_current_user),
+):
+    """Upload up to 10 images and remove watermarks/logos from each."""
+    if not files:
+        raise HTTPException(status_code=400, detail="Aucun fichier reçu.")
+    if len(files) > WATERMARK_BATCH_LIMIT:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Maximum {WATERMARK_BATCH_LIMIT} images par lot.",
+        )
+
+    allowed = {"image/jpeg", "image/png"}
+    batch_id = str(uuid.uuid4())
+    items_meta: List[dict] = []
+    jobs: List[dict] = []
+
+    for f in files:
+        if f.content_type not in allowed:
+            raise HTTPException(
+                status_code=400,
+                detail="Format non supporté, veuillez utiliser JPG ou PNG.",
+            )
+        raw = await f.read()
+        if len(raw) > 5 * 1024 * 1024:
+            raise HTTPException(
+                status_code=400,
+                detail="Format non supporté, veuillez utiliser JPG ou PNG.",
+            )
+        if len(raw) < 1024:
+            raise HTTPException(status_code=400, detail="Image invalide.")
+
+        ext = "jpg" if f.content_type == "image/jpeg" else "png"
+        item_key = uuid.uuid4().hex[:8]
+        original_path = (
+            f"{APP_NAME}/watermarks/{current['id']}/{batch_id}/source_{item_key}.{ext}"
+        )
+        try:
+            put_object(original_path, raw, f.content_type)
+        except Exception:  # noqa: BLE001
+            logger.exception("watermark original upload failed")
+            raise HTTPException(
+                status_code=500, detail="Échec de l'enregistrement de l'image."
+            )
+        items_meta.append(
+            {
+                "key": item_key,
+                "original_path": original_path,
+                "result_path": "",
+                "status": "processing",
+                "error": None,
+            }
+        )
+        jobs.append({"key": item_key, "image_b64": base64.b64encode(raw).decode("utf-8")})
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    record = {
+        "id": batch_id,
+        "user_id": current["id"],
+        "items": items_meta,
+        "created_at": now_iso,
+        "status": "processing",
+    }
+    await db.watermarks.insert_one(dict(record))
+    asyncio.create_task(run_watermark_batch(batch_id, current["id"], jobs))
+    return record
+
+
+@api_router.get("/watermarks", response_model=List[WatermarkBatchPublic])
+async def list_watermark_batches(current: dict = Depends(get_current_user)):
+    docs = (
+        await db.watermarks.find({"user_id": current["id"]}, {"_id": 0})
+        .sort("created_at", -1)
+        .to_list(100)
+    )
+    return docs
+
+
+@api_router.get("/watermarks/{batch_id}", response_model=WatermarkBatchPublic)
+async def get_watermark_batch(batch_id: str, current: dict = Depends(get_current_user)):
+    doc = await db.watermarks.find_one(
+        {"id": batch_id, "user_id": current["id"]}, {"_id": 0}
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Lot introuvable.")
+    return doc
+
+
+@api_router.get("/watermarks/{batch_id}/zip")
+async def watermark_batch_zip(
+    batch_id: str, current: dict = Depends(get_current_user)
+):
+    """Stream a ZIP archive of every successfully processed image in the batch."""
+    doc = await db.watermarks.find_one(
+        {"id": batch_id, "user_id": current["id"]}, {"_id": 0}
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Lot introuvable.")
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+        for item in doc["items"]:
+            if item["status"] != "done" or not item["result_path"]:
+                continue
+            try:
+                data, _ = get_object(item["result_path"])
+                zf.writestr(f"sans-filigrane-{item['key']}.png", data)
+            except Exception:  # noqa: BLE001
+                logger.exception("zip item %s failed", item["key"])
+    buffer.seek(0)
+    return StreamingResponse(
+        buffer,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="filigranes-{batch_id[:8]}.zip"'
+        },
+    )
+
+
+# ------------------------ Subscription plans + payment ----------------
+PLANS = [
+    {
+        "key": "trial",
+        "name": "Essai gratuit",
+        "price_fcfa": 0,
+        "duration_days": 7,
+        "image_limit": 10,
+        "modules": "Tous (limite de 10 images)",
+        "features": [
+            "Accès complet pendant 7 jours",
+            "10 images générées au total",
+            "Aucune carte requise",
+        ],
+    },
+    {
+        "key": "basic",
+        "name": "Basique",
+        "price_fcfa": 1500,
+        "modules": "2 modules au choix",
+        "features": [
+            "Accès à 2 modules au choix",
+            "Paiement Mobile Money uniquement",
+            "Historique illimité",
+        ],
+        "payments": ["orange-money", "mtn-money"],
+    },
+    {
+        "key": "standard",
+        "name": "Standard",
+        "price_fcfa": 2500,
+        "modules": "Tous les modules",
+        "features": [
+            "Accès à tous les modules",
+            "Qualité HD",
+            "Mobile Money, cartes, wallets digitaux",
+        ],
+        "payments": [
+            "orange-money",
+            "mtn-money",
+            "card",
+            "apple-pay",
+            "google-pay",
+        ],
+    },
+    {
+        "key": "premium",
+        "name": "Premium",
+        "price_fcfa": 5000,
+        "modules": "Tous + suppression de filigranes illimitée",
+        "features": [
+            "Accès illimité",
+            "Suppression de filigranes illimitée",
+            "Export optimisé e-commerce",
+            "Support prioritaire",
+        ],
+        "payments": [
+            "orange-money",
+            "mtn-money",
+            "card",
+            "apple-pay",
+            "google-pay",
+        ],
+    },
+]
+
+
+PAYMENT_PROVIDERS = {
+    "orange-money": "Orange Money",
+    "mtn-money": "MTN Money",
+    "card": "Carte bancaire (Visa / Mastercard)",
+    "apple-pay": "Apple Pay",
+    "google-pay": "Google Pay",
+}
+
+
+def is_payment_provider_configured(provider: str) -> bool:
+    """Return True only when the API keys for `provider` are present in env."""
+    var_map = {
+        "orange-money": "ORANGE_MONEY_API_KEY",
+        "mtn-money": "MTN_MONEY_API_KEY",
+        "card": "CARD_GATEWAY_API_KEY",
+        "apple-pay": "APPLE_PAY_MERCHANT_ID",
+        "google-pay": "GOOGLE_PAY_MERCHANT_ID",
+    }
+    var = var_map.get(provider)
+    return bool(var and os.environ.get(var))
+
+
+@api_router.get("/plans")
+async def list_plans():
+    """Return the public list of plans (used by the frontend Pro page)."""
+    return {"plans": PLANS, "providers": PAYMENT_PROVIDERS}
+
+
+class PaymentInitInput(BaseModel):
+    plan: str
+    phone: Optional[str] = None  # required for mobile money providers
+
+
+@api_router.post("/payments/{provider}/initiate")
+async def initiate_payment(
+    provider: str,
+    payload: PaymentInitInput,
+    current: dict = Depends(get_current_user),
+):
+    """
+    Modular payment initiation.
+
+    Each provider is independent: when the corresponding API keys are added to
+    the environment, the implementation can be swapped in without touching the
+    rest of the code. As long as the keys are absent, we return a clear
+    "configuration required" response so the frontend can communicate it.
+    """
+    if provider not in PAYMENT_PROVIDERS:
+        raise HTTPException(status_code=400, detail="Moyen de paiement inconnu.")
+
+    plan = next((p for p in PLANS if p["key"] == payload.plan), None)
+    if not plan:
+        raise HTTPException(status_code=400, detail="Plan inconnu.")
+    if plan["key"] == "trial":
+        raise HTTPException(status_code=400, detail="L'essai gratuit s'active sans paiement.")
+
+    if not is_payment_provider_configured(provider):
+        return {
+            "provider": provider,
+            "configured": False,
+            "message": (
+                f"{PAYMENT_PROVIDERS[provider]} sera disponible dès que les clés API "
+                "seront connectées. Notre équipe vous contactera pour finaliser votre abonnement."
+            ),
+        }
+
+    # Stub for future: each provider's actual SDK call goes here.
+    return {
+        "provider": provider,
+        "configured": True,
+        "checkout_url": None,  # populated when SDK is wired
+        "message": "Paiement initialisé.",
+    }
+
+
+@api_router.post("/subscriptions/start-trial")
+async def start_trial(current: dict = Depends(get_current_user)):
+    """Activate the 7-day free trial on the current account."""
+    user = await db.users.find_one({"id": current["id"]}, {"_id": 0})
+    if user.get("plan") and user["plan"] not in (None, "free"):
+        raise HTTPException(status_code=400, detail="Vous avez déjà un abonnement actif.")
+    trial_end = datetime.now(timezone.utc) + timedelta(days=7)
+    await db.users.update_one(
+        {"id": current["id"]},
+        {
+            "$set": {
+                "plan": "trial",
+                "trial_ends_at": trial_end.isoformat(),
+                "trial_image_limit": 10,
+            }
+        },
+    )
+    return {
+        "plan": "trial",
+        "trial_ends_at": trial_end.isoformat(),
+        "trial_image_limit": 10,
+    }
 
 
 # ------------------------ File serving --------------------------------
@@ -631,6 +1200,8 @@ async def startup_event():
         await db.users.create_index("id", unique=True)
         await db.generations.create_index("user_id")
         await db.generations.create_index("id", unique=True)
+        await db.watermarks.create_index("user_id")
+        await db.watermarks.create_index("id", unique=True)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Index creation: %s", exc)
 

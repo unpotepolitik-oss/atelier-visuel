@@ -10,6 +10,7 @@ import Studio from "./pages/Studio";
 import Results from "./pages/Results";
 import Dashboard from "./pages/Dashboard";
 import Pro from "./pages/Pro";
+import Watermarks from "./pages/Watermarks";
 
 export default function App() {
   return (
@@ -27,6 +28,14 @@ export default function App() {
               element={
                 <ProtectedRoute>
                   <Studio />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/atelier/filigranes"
+              element={
+                <ProtectedRoute>
+                  <Watermarks />
                 </ProtectedRoute>
               }
             />

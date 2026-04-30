@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import AuthenticatedImage from "../components/AuthenticatedImage";
+import BackButton from "../components/BackButton";
 import { api, formatApiError } from "../lib/api";
 import { ArrowRight, Plus } from "@phosphor-icons/react";
 
@@ -23,7 +24,10 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen flex flex-col bg-white">
       <Navbar />
-      <main className="flex-1 max-w-7xl w-full mx-auto px-6 lg:px-12 py-12">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-6 lg:px-12 py-10">
+        <div className="mb-6">
+          <BackButton fallback="/" testId="dashboard-back-btn" />
+        </div>
         <div className="flex items-end justify-between mb-10">
           <div>
             <p className="eyebrow">Historique</p>

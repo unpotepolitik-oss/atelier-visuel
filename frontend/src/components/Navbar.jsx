@@ -40,6 +40,15 @@ export default function Navbar() {
                 Atelier
               </NavLink>
               <NavLink
+                to="/atelier/filigranes"
+                className={({ isActive }) =>
+                  `transition-colors ${isActive ? "text-anthracite font-medium" : "text-mutedink hover:text-anthracite"}`
+                }
+                data-testid="nav-watermarks"
+              >
+                Filigranes
+              </NavLink>
+              <NavLink
                 to="/tableau-de-bord"
                 className={({ isActive }) =>
                   `transition-colors ${isActive ? "text-anthracite font-medium" : "text-mutedink hover:text-anthracite"}`

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight } from "@phosphor-icons/react";
+import { ArrowRight, ShieldCheck, ImagesSquare } from "@phosphor-icons/react";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import { useAuth } from "../contexts/AuthContext";
@@ -15,7 +15,7 @@ const SERVICES = [
     subtitle: "Présentation portée",
     description:
       "Visualisez votre produit sur un mannequin réaliste et voyez-le prendre vie.",
-    image: "/assets/modules/mannequin-realite.jpg",
+    image: "/assets/modules/mannequin-realite.jpg?v=3",
     featured: true,
   },
   {
@@ -24,7 +24,7 @@ const SERVICES = [
     subtitle: "Mannequin invisible 3D",
     description:
       "Présentez vos vêtements avec un effet 3D invisible, idéal pour vos catalogues.",
-    image: "/assets/modules/mannequin-fantome.jpg",
+    image: "/assets/modules/mannequin-fantome.jpg?v=3",
   },
   {
     key: "lifestyle",
@@ -32,7 +32,7 @@ const SERVICES = [
     subtitle: "Décor narratif",
     description:
       "Créez des images lifestyle saisissantes qui racontent une histoire.",
-    image: "/assets/modules/lifestyle.jpg",
+    image: "/assets/modules/lifestyle.jpg?v=3",
   },
   {
     key: "recolor",
@@ -40,7 +40,7 @@ const SERVICES = [
     subtitle: "Changement de teinte",
     description:
       "Changez la couleur de votre produit, totalement ou partiellement.",
-    image: "/assets/modules/recolorisation.jpg",
+    image: "/assets/modules/recolorisation.jpg?v=3",
   },
   {
     key: "enhancement",
@@ -48,7 +48,7 @@ const SERVICES = [
     subtitle: "Qualité studio",
     description:
       "Obtenez une image de votre produit soignée et professionnelle.",
-    image: "/assets/modules/embellissement.jpg",
+    image: "/assets/modules/embellissement.jpg?v=3",
   },
 ];
 
@@ -115,10 +115,12 @@ export default function Landing() {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  // Click → registration if guest, otherwise straight into the studio.
-  const handleSelect = () => {
-    if (user) navigate("/studio");
-    else navigate("/inscription");
+  // Click on a card: send the user to the studio with the chosen module
+  // pre-selected (?module=...). Guests are first sent to registration.
+  const handleSelect = (moduleKey) => {
+    const target = `/studio?module=${moduleKey}`;
+    if (user) navigate(target);
+    else navigate(`/inscription?next=${encodeURIComponent(target)}`);
   };
 
   const featured = SERVICES[0];
@@ -219,9 +221,71 @@ export default function Landing() {
       <section className="bg-white">
         <div className="max-w-7xl mx-auto px-6 lg:px-12 py-20">
           <div className="max-w-2xl mb-12">
+            <p className="eyebrow">Outils complémentaires</p>
+            <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl text-anthracite mt-3">
+              Au-delà des modules, des outils précis.
+            </h2>
+          </div>
+
+          <div
+            className="card-sharp overflow-hidden flex flex-col lg:flex-row group cursor-pointer hover:-translate-y-1 transition-transform duration-300"
+            onClick={() => {
+              if (user) navigate("/atelier/filigranes");
+              else navigate("/inscription?next=/atelier/filigranes");
+            }}
+            data-testid="tool-card-watermarks"
+          >
+            <div className="lg:w-2/5 bg-anthracite text-white p-10 flex flex-col justify-between">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-md bg-white/10 flex items-center justify-center">
+                  <ShieldCheck size={20} weight="duotone" className="text-accentblue" />
+                </div>
+                <p className="eyebrow text-white/60">Outil — Lot de 10 images</p>
+              </div>
+              <div>
+                <h3 className="font-display text-3xl lg:text-4xl mt-8">
+                  Suppression de filigranes & logos
+                </h3>
+                <p className="text-sm text-white/70 mt-4 leading-relaxed">
+                  Téléversez jusqu'à 10 images en une seule fois, récupérez-les nettoyées et téléchargez l'archive ZIP.
+                </p>
+              </div>
+              <div className="mt-8 inline-flex items-center gap-2 text-sm font-medium text-accentblue">
+                Lancer un lot
+                <ArrowRight size={14} weight="bold" />
+              </div>
+            </div>
+            <div className="lg:w-3/5 bg-surfacelight p-10 flex items-center">
+              <ul className="space-y-3 text-sm text-anthracite/80">
+                <li className="flex items-start gap-3">
+                  <ImagesSquare size={16} weight="duotone" className="text-accentblue mt-0.5" />
+                  Détection automatique des filigranes, logos et marques superflus.
+                </li>
+                <li className="flex items-start gap-3">
+                  <ImagesSquare size={16} weight="duotone" className="text-accentblue mt-0.5" />
+                  Produit, couleurs, proportions et reste de l'image strictement préservés.
+                </li>
+                <li className="flex items-start gap-3">
+                  <ImagesSquare size={16} weight="duotone" className="text-accentblue mt-0.5" />
+                  Téléchargement individuel ou archive ZIP du lot complet.
+                </li>
+                <li className="flex items-start gap-3">
+                  <ImagesSquare size={16} weight="duotone" className="text-accentblue mt-0.5" />
+                  Suppression illimitée incluse dans l'abonnement Premium.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Process */}
+      <section className="bg-surfacelight/40 border-t border-surfaceborder">
+        <div className="max-w-7xl mx-auto px-6 lg:px-12 py-20">
+          <div className="max-w-2xl mb-12">
             <p className="eyebrow">Fonctionnement</p>
             <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl text-anthracite mt-3">
-              Trois étapes, cinq rendus, zéro post-production.
+              Trois étapes, rendus prêts en moins d'une minute.
             </h2>
           </div>
           <div className="grid md:grid-cols-3 gap-6">
@@ -233,8 +297,8 @@ export default function Landing() {
               },
               {
                 n: "02",
-                t: "Lancez la production",
-                d: "Nos modèles préparent simultanément les cinq déclinaisons.",
+                t: "Personnalisez",
+                d: "Choisissez le module, ajustez genre, environnement, couleurs ou prompt selon le cas.",
               },
               {
                 n: "03",

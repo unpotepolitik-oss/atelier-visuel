@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
 
@@ -11,6 +11,8 @@ export default function Register() {
   const [error, setError] = useState("");
   const { register } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const nextPath = params.get("next") || "/studio";
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -20,7 +22,7 @@ export default function Register() {
     setSubmitting(false);
     if (res.ok) {
       toast.success("Compte créé. Bienvenue.");
-      navigate("/studio");
+      navigate(nextPath);
     } else {
       setError(res.error);
     }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
 
@@ -10,6 +10,8 @@ export default function Login() {
   const [error, setError] = useState("");
   const { login } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const nextPath = params.get("next") || "/studio";
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -19,7 +21,7 @@ export default function Login() {
     setSubmitting(false);
     if (res.ok) {
       toast.success("Connexion réussie");
-      navigate("/studio");
+      navigate(nextPath);
     } else {
       setError(res.error);
     }

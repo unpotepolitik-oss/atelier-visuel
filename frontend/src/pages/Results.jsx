@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import VariantCard from "../components/VariantCard";
 import AuthenticatedImage from "../components/AuthenticatedImage";
+import BackButton from "../components/BackButton";
 import { api, formatApiError } from "../lib/api";
 import { ArrowLeft, ArrowCounterClockwise } from "@phosphor-icons/react";
 import { toast } from "sonner";
@@ -58,7 +59,10 @@ export default function Results() {
   return (
     <div className="min-h-screen flex flex-col bg-white">
       <Navbar />
-      <main className="flex-1 max-w-7xl w-full mx-auto px-6 lg:px-12 py-12">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-6 lg:px-12 py-10">
+        <div className="mb-6">
+          <BackButton fallback="/tableau-de-bord" testId="results-back-btn" />
+        </div>
         <div className="flex items-center justify-between mb-10">
           <div>
             <Link
