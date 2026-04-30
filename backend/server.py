@@ -281,10 +281,22 @@ RECOLOR_PROMPT = (
 )
 
 ENHANCEMENT_PROMPT = (
-    "Enhance this product photograph to studio quality. Improve lighting uniformity, "
-    "boost micro-contrast and sharpness, remove imperfections and sensor noise, clean the "
-    "background, and upscale fine details. Preserve the product's exact identity, colors, "
-    "and composition. Photorealistic result, no text, no watermarks."
+    "Transform this amateur product photograph into a PREMIUM MAGAZINE-QUALITY "
+    "e-commerce image. The transformation MUST be dramatically visible when compared "
+    "to the original. Apply ALL of the following changes aggressively:\n"
+    "1. LIGHTING: replace flat or uneven light with bright, even, professional studio "
+    "   lighting with a clear hero highlight and soft fill. The product must pop.\n"
+    "2. CONTRAST & SHARPNESS: significantly boost micro-contrast, edge definition and "
+    "   fine detail. Make textures visibly crisper.\n"
+    "3. COLOR: enrich the colors so they appear vivid, saturated and true-to-life "
+    "   (NOT over-saturated, not neon).\n"
+    "4. BACKGROUND: replace messy, dark or distracting backgrounds with a clean, "
+    "   uniform premium surface — pure white, light gradient grey, or subtle studio "
+    "   seamless, whichever best fits the product.\n"
+    "5. CLEANLINESS: remove dust, sensor noise, scratches, shadows artefacts and any "
+    "   amateur imperfection. Produce a flawless packshot.\n"
+    "Preserve the product's exact shape, proportions, branding and identity. "
+    "The final image MUST be visibly and obviously superior to the original."
 )
 
 
@@ -342,11 +354,12 @@ VARIANT_LABELS = {
 # Nano Banana failure modes (artifact zones, added text, altered colors, etc.).
 NEGATIVE_PROMPT = (
     "\n\n[STRICT CONSTRAINTS — do NOT violate any of these]:\n"
-    "- DO NOT modify the product itself, its proportions, geometry, or details.\n"
-    "- DO NOT alter the original product colors, materials, or branding.\n"
-    "- DO NOT add any text, watermark, logo, signature, label or pattern.\n"
-    "- DO NOT introduce visual artifacts, blurry zones, glitches, distortions or duplicates.\n"
-    "- DO NOT remove or hide any element of the product itself.\n"
+    "- DO NOT deform the product, change its shape, proportions or geometry.\n"
+    "- DO NOT over-saturate, apply unrealistic color filters, or shift the product hue.\n"
+    "- DO NOT add any text, watermark, logo, signature, label, pattern or irrelevant object.\n"
+    "- DO NOT introduce visual artifacts, blurry zones, glitches, double edges or duplicates.\n"
+    "- DO NOT remove any part of the product itself.\n"
+    "- DO NOT return the input unchanged — every requested change must be clearly visible.\n"
     "- Only modify what is explicitly requested above."
 )
 

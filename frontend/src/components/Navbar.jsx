@@ -1,33 +1,37 @@
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
+import { Crown } from "@phosphor-icons/react";
 import { useAuth } from "../contexts/AuthContext";
-import { SignOut, UserCircle } from "@phosphor-icons/react";
+import UserMenu from "./UserMenu";
 
+/**
+ * Main application header.
+ * - Left: branded logo (custom artwork + wordmark).
+ * - Center: section navigation.
+ * - Right: subscription icon + user avatar menu (replaces old email/logout chips).
+ */
 export default function Navbar() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-
-  const handleLogout = async () => {
-    await logout();
-    navigate("/");
-  };
+  const { user } = useAuth();
 
   return (
     <header className="sticky top-0 z-40 border-b border-surfaceborder bg-white/80 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto flex items-center justify-between px-6 lg:px-12 h-16">
+      <div className="max-w-7xl mx-auto flex items-center justify-between px-5 lg:px-10 h-16">
         <Link
           to="/"
           className="flex items-center gap-2 group"
           data-testid="nav-logo"
         >
-          <div className="h-7 w-7 bg-anthracite rounded-sm flex items-center justify-center">
-            <div className="h-2.5 w-2.5 bg-accentblue rounded-[2px] transition-transform duration-300 group-hover:rotate-45" />
-          </div>
-          <span className="font-display text-lg font-bold tracking-tight text-anthracite">
+          <img
+            src="/assets/brand/logo.png"
+            alt="Atelier Visuel"
+            className="h-9 w-auto select-none"
+            draggable="false"
+          />
+          <span className="font-display text-lg font-bold tracking-tight text-anthracite hidden sm:inline">
             Atelier Visuel
           </span>
         </Link>
 
-        <nav className="hidden md:flex items-center gap-8 text-sm">
+        <nav className="hidden md:flex items-center gap-7 text-sm">
           {user ? (
             <>
               <NavLink
@@ -36,8 +40,9 @@ export default function Navbar() {
                   `transition-colors ${isActive ? "text-anthracite font-medium" : "text-mutedink hover:text-anthracite"}`
                 }
                 data-testid="nav-studio"
+                end
               >
-                Atelier
+                Modules
               </NavLink>
               <NavLink
                 to="/atelier/filigranes"
@@ -57,51 +62,40 @@ export default function Navbar() {
               >
                 Mes déclinaisons
               </NavLink>
-              <NavLink
-                to="/pro"
-                className={({ isActive }) =>
-                  `transition-colors ${isActive ? "text-anthracite font-medium" : "text-mutedink hover:text-anthracite"}`
-                }
-                data-testid="nav-pro"
-              >
-                Abonnement
-              </NavLink>
             </>
           ) : (
             <>
-              <NavLink
-                to="/#fonctionnement"
+              <Link
+                to="/#services"
                 className="text-mutedink hover:text-anthracite transition-colors"
-                data-testid="nav-how"
+                data-testid="nav-modules-public"
               >
-                Fonctionnement
-              </NavLink>
-              <NavLink
+                Modules
+              </Link>
+              <Link
                 to="/pro"
                 className="text-mutedink hover:text-anthracite transition-colors"
                 data-testid="nav-pro-public"
               >
                 Abonnement
-              </NavLink>
+              </Link>
             </>
           )}
         </nav>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           {user ? (
             <>
-              <span className="hidden sm:flex items-center gap-2 text-sm text-mutedink" data-testid="nav-user-email">
-                <UserCircle size={18} weight="thin" />
-                {user.email}
-              </span>
-              <button
-                onClick={handleLogout}
-                className="btn-outline py-2 px-4 text-xs"
-                data-testid="nav-logout-btn"
+              <Link
+                to="/pro"
+                className="h-9 w-9 flex items-center justify-center rounded-full border border-surfaceborder hover:border-anthracite transition-colors text-anthracite"
+                aria-label="Abonnement"
+                title="Abonnement"
+                data-testid="nav-subscription"
               >
-                <SignOut size={14} weight="bold" />
-                Déconnexion
-              </button>
+                <Crown size={16} weight="duotone" />
+              </Link>
+              <UserMenu />
             </>
           ) : (
             <>

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, ShieldCheck, ImagesSquare } from "@phosphor-icons/react";
+import { ArrowRight, ShieldCheck } from "@phosphor-icons/react";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import { useAuth } from "../contexts/AuthContext";
@@ -255,25 +255,14 @@ export default function Landing() {
                 <ArrowRight size={14} weight="bold" />
               </div>
             </div>
-            <div className="lg:w-3/5 bg-surfacelight p-10 flex items-center">
-              <ul className="space-y-3 text-sm text-anthracite/80">
-                <li className="flex items-start gap-3">
-                  <ImagesSquare size={16} weight="duotone" className="text-accentblue mt-0.5" />
-                  Détection automatique des filigranes, logos et marques superflus.
-                </li>
-                <li className="flex items-start gap-3">
-                  <ImagesSquare size={16} weight="duotone" className="text-accentblue mt-0.5" />
-                  Produit, couleurs, proportions et reste de l'image strictement préservés.
-                </li>
-                <li className="flex items-start gap-3">
-                  <ImagesSquare size={16} weight="duotone" className="text-accentblue mt-0.5" />
-                  Téléchargement individuel ou archive ZIP du lot complet.
-                </li>
-                <li className="flex items-start gap-3">
-                  <ImagesSquare size={16} weight="duotone" className="text-accentblue mt-0.5" />
-                  Suppression illimitée incluse dans l'abonnement Premium.
-                </li>
-              </ul>
+            <div className="lg:w-3/5 bg-surfacelight p-0 flex items-center overflow-hidden">
+              <img
+                src="/assets/modules/suppression-filigranes.png?v=1"
+                alt="Avant / Après : suppression de filigranes"
+                className="w-full h-full object-cover aspect-[5/3]"
+                loading="lazy"
+                data-testid="tool-watermarks-illustration"
+              />
             </div>
           </div>
         </div>

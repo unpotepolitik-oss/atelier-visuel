@@ -53,13 +53,21 @@ export default function Studio() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
 
-  // Read selected module from URL (?module=...). If unknown, fall back to "all" mode.
+  // Read selected module from URL (?module=...).
   const moduleKey = params.get("module");
   const isSingleModule = moduleKey && MODULES[moduleKey];
-  const moduleLabel = isSingleModule ? MODULES[moduleKey].label : "Tous les modules";
-  const moduleDescription = isSingleModule
-    ? MODULES[moduleKey].description
-    : "Cinq rendus seront préparés simultanément.";
+
+  // If the user lands on /studio without choosing a module, send them back
+  // to the home page so they pick explicitly (per the new requirement).
+  useEffect(() => {
+    if (!isSingleModule) {
+      navigate("/", { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSingleModule]);
+
+  const moduleLabel = isSingleModule ? MODULES[moduleKey].label : "";
+  const moduleDescription = isSingleModule ? MODULES[moduleKey].description : "";
 
   // Local state
   const [file, setFile] = useState(null);
@@ -167,10 +175,7 @@ export default function Studio() {
     }
   };
 
-  const ctaLabel = useMemo(() => {
-    if (!isSingleModule) return "Produire les cinq rendus";
-    return `Lancer la production`;
-  }, [isSingleModule]);
+  const ctaLabel = useMemo(() => "Lancer la production", []);
 
   return (
     <div className="min-h-screen flex flex-col bg-white">
