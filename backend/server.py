@@ -488,21 +488,26 @@ async def create_generation(
     current: dict = Depends(get_current_user),
 ):
     # Validate
-    allowed = {"image/jpeg", "image/png", "image/webp"}
+    allowed = {"image/jpeg", "image/png"}
     if file.content_type not in allowed:
-        raise HTTPException(status_code=400, detail="Format non supporté (JPEG, PNG ou WebP uniquement)")
+        raise HTTPException(
+            status_code=400,
+            detail="Format non supporté, veuillez utiliser JPG ou PNG.",
+        )
 
     raw = await file.read()
-    if len(raw) > 10 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="Image trop volumineuse (max 10 Mo)")
+    if len(raw) > 5 * 1024 * 1024:
+        raise HTTPException(
+            status_code=400,
+            detail="Format non supporté, veuillez utiliser JPG ou PNG.",
+        )
     if len(raw) < 1024:
-        raise HTTPException(status_code=400, detail="Image invalide")
+        raise HTTPException(status_code=400, detail="Image invalide ou trop petite.")
 
     # Upload original to storage
     ext = {
         "image/jpeg": "jpg",
         "image/png": "png",
-        "image/webp": "webp",
     }[file.content_type]
     original_path = f"{APP_NAME}/uploads/{current['id']}/{uuid.uuid4()}.{ext}"
     try:

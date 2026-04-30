@@ -1,62 +1,174 @@
-import { Link } from "react-router-dom";
-import { ArrowRight, CheckCircle, Sparkle, Lightbulb, Palette, Cube } from "@phosphor-icons/react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight } from "@phosphor-icons/react";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
+import { useAuth } from "../contexts/AuthContext";
 
-const FEATURES = [
+/**
+ * Each service card is presented as a before/after pair of images.
+ * Clicking a card sends the user into the upload flow (logged in)
+ * or to the registration flow (logged out).
+ */
+const SERVICES = [
   {
-    key: "ghost",
+    key: "ghost_mannequin",
     title: "Mannequin fantôme",
-    desc: "Détourage propre sur fond blanc avec effet 3D invisible pour vêtements et accessoires.",
-    icon: Cube,
+    subtitle: "Mannequin invisible 3D",
+    description:
+      "Visualisez votre produit sur un mannequin réaliste et voyez-le prendre vie.",
+    before: {
+      url: "https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?auto=format&fit=crop&w=800&q=80",
+      alt: "Vêtement à plat sur fond clair",
+    },
+    after: {
+      url: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=800&q=80",
+      alt: "Vêtement présenté sur un mannequin invisible",
+    },
   },
   {
     key: "lifestyle",
     title: "Mise en scène lifestyle",
-    desc: "Votre produit plongé dans un décor éditorial, lumière naturelle, narration soignée.",
-    icon: Lightbulb,
+    subtitle: "Décor narratif",
+    description:
+      "Créez des images lifestyle saisissantes qui racontent une histoire.",
+    before: {
+      url: "https://images.unsplash.com/photo-1681237398100-4d3b1618b6c4?crop=entropy&cs=srgb&fm=jpg&w=800&q=80",
+      alt: "Produit isolé sur fond neutre",
+    },
+    after: {
+      url: "https://images.unsplash.com/photo-1773565744218-d8d11de58362?crop=entropy&cs=srgb&fm=jpg&w=800&q=80",
+      alt: "Produit dans un décor lifestyle",
+    },
   },
   {
     key: "recolor",
     title: "Recolorisation",
-    desc: "Déclinaisons couleur parfaitement fidèles aux textures, coutures et logos d'origine.",
-    icon: Palette,
+    subtitle: "Changement de teinte",
+    description:
+      "Changez la couleur de votre produit, totalement ou partiellement.",
+    before: {
+      url: "https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?auto=format&fit=crop&w=800&q=80",
+      alt: "Vêtement turquoise",
+    },
+    after: {
+      url: "https://images.unsplash.com/photo-1602810316693-3667c854239a?auto=format&fit=crop&w=800&q=80",
+      alt: "Même vêtement en jaune",
+    },
   },
   {
-    key: "enhance",
-    title: "Embellissement",
-    desc: "Netteté maîtrisée, lumière uniforme, micro-contrastes — qualité studio immédiate.",
-    icon: Sparkle,
+    key: "enhancement",
+    title: "Embellissement produit",
+    subtitle: "Qualité studio",
+    description:
+      "Obtenez une image de votre produit soignée et professionnelle.",
+    before: {
+      url: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80",
+      alt: "Photo amateur d'un produit",
+    },
+    after: {
+      url: "https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?auto=format&fit=crop&w=800&q=80",
+      alt: "Photo professionnelle du même produit",
+    },
   },
 ];
 
+function ServiceCard({ service, onSelect, index }) {
+  return (
+    <article
+      className="card-sharp overflow-hidden flex flex-col group cursor-pointer transition-transform duration-300 hover:-translate-y-1"
+      onClick={() => onSelect(service.key)}
+      data-testid={`service-card-${service.key}`}
+    >
+      {/* Before / after visual — two stacked images with a divider */}
+      <div className="grid grid-cols-2 gap-px bg-surfaceborder">
+        <figure className="relative bg-surfacelight">
+          <img
+            src={service.before.url}
+            alt={service.before.alt}
+            className="w-full aspect-[4/5] object-cover transition-transform duration-700 group-hover:scale-[1.02]"
+            loading="lazy"
+          />
+          <figcaption className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm text-anthracite text-[10px] uppercase tracking-[0.18em] font-medium px-2 py-1 rounded-sm">
+            Avant
+          </figcaption>
+        </figure>
+        <figure className="relative bg-surfacelight">
+          <img
+            src={service.after.url}
+            alt={service.after.alt}
+            className="w-full aspect-[4/5] object-cover transition-transform duration-700 group-hover:scale-[1.02]"
+            loading="lazy"
+          />
+          <figcaption className="absolute top-3 right-3 bg-anthracite text-white text-[10px] uppercase tracking-[0.18em] font-medium px-2 py-1 rounded-sm">
+            Après
+          </figcaption>
+        </figure>
+        <div className="absolute" />
+      </div>
+
+      <div className="p-6 lg:p-8 flex flex-col flex-1">
+        <p className="eyebrow">0{index + 1} — {service.subtitle}</p>
+        <h3 className="font-display text-2xl text-anthracite mt-3">
+          {service.title}
+        </h3>
+        <p className="text-sm text-mutedink mt-3 leading-relaxed flex-1">
+          {service.description}
+        </p>
+        <div className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-accentblue group-hover:gap-3 transition-all">
+          Essayer ce service
+          <ArrowRight size={14} weight="bold" />
+        </div>
+      </div>
+    </article>
+  );
+}
+
 export default function Landing() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSelect = () => {
+    if (user) navigate("/studio");
+    else navigate("/inscription");
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-white">
       <Navbar />
 
-      {/* Hero */}
-      <section className="relative overflow-hidden">
+      {/* Compact hero */}
+      <section className="relative">
         <div className="grain" />
-        <div className="max-w-7xl mx-auto px-6 lg:px-12 pt-20 pb-24 grid lg:grid-cols-12 gap-12 items-start">
-          <div className="lg:col-span-7 animate-fade-up">
-            <p className="eyebrow mb-6">Studio de production visuelle — Paris</p>
-            <h1 className="font-display text-[44px] leading-[1.04] sm:text-6xl lg:text-7xl text-anthracite tracking-tight">
-              Transformez une photo&nbsp;produit
-              <span className="block text-accentblue italic font-medium">en catalogue complet.</span>
-            </h1>
-            <p className="mt-8 max-w-xl text-base leading-relaxed text-anthracite/70">
-              Une seule image suffit pour obtenir quatre déclinaisons prêtes à l'emploi : packshot sur fond blanc, mise en scène lifestyle, variation couleur et retouche studio. Sans retoucheur, sans plateau, sans compromis.
-            </p>
-            <div className="mt-10 flex flex-wrap items-center gap-4">
-              <Link
-                to="/inscription"
-                className="btn-primary"
-                data-testid="hero-cta-start"
-              >
-                Produire une série
-                <ArrowRight size={16} weight="bold" />
-              </Link>
+        <div className="max-w-7xl mx-auto px-6 lg:px-12 pt-16 pb-12 lg:pt-20 lg:pb-16">
+          <p className="eyebrow mb-5 animate-fade-up">Studio de production visuelle</p>
+          <h1
+            className="font-display text-[40px] leading-[1.05] sm:text-5xl lg:text-6xl text-anthracite tracking-tight max-w-4xl animate-fade-up"
+            style={{ animationDelay: "60ms" }}
+          >
+            Transformez une photo produit
+            <span className="block text-accentblue italic font-medium">
+              en catalogue complet.
+            </span>
+          </h1>
+          <p
+            className="mt-6 max-w-xl text-base leading-relaxed text-anthracite/70 animate-fade-up"
+            style={{ animationDelay: "120ms" }}
+          >
+            Sélectionnez un service ci-dessous, déposez ou capturez votre image, et obtenez une déclinaison prête à publier en moins d'une minute.
+          </p>
+          <div
+            className="mt-8 flex flex-wrap items-center gap-3 animate-fade-up"
+            style={{ animationDelay: "180ms" }}
+          >
+            <Link
+              to={user ? "/studio" : "/inscription"}
+              className="btn-primary"
+              data-testid="hero-cta-start"
+            >
+              Lancer une production
+              <ArrowRight size={16} weight="bold" />
+            </Link>
+            {!user && (
               <Link
                 to="/connexion"
                 className="btn-outline"
@@ -64,110 +176,80 @@ export default function Landing() {
               >
                 J'ai déjà un compte
               </Link>
-            </div>
-            <ul className="mt-10 grid sm:grid-cols-2 gap-3 text-sm text-anthracite/70">
-              {[
-                "Trois productions offertes à l'inscription",
-                "Rendu en PNG et JPG téléchargeables",
-                "Historique privé accessible à tout moment",
-                "Conçu pour les marques premium",
-              ].map((t) => (
-                <li key={t} className="flex items-start gap-2">
-                  <CheckCircle size={16} weight="duotone" className="text-accentblue mt-0.5" />
-                  {t}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="lg:col-span-5">
-            <div className="grid grid-cols-2 gap-3 animate-scale-in">
-              <div className="aspect-[4/5] overflow-hidden rounded-lg border border-surfaceborder">
-                <img
-                  src="https://images.unsplash.com/photo-1681237398100-4d3b1618b6c4?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2ODl8MHwxfHNlYXJjaHw0fHxwZXJmdW1lJTIwYm90dGxlJTIwd2hpdGUlMjBiYWNrZ3JvdW5kfGVufDB8fHx8MTc3NzUwNDI1Nnww&ixlib=rb-4.1.0&q=85"
-                  alt="Packshot fond blanc"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="aspect-[4/5] overflow-hidden rounded-lg border border-surfaceborder translate-y-8">
-                <img
-                  src="https://images.unsplash.com/photo-1773565744218-d8d11de58362?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODd8MHwxfHNlYXJjaHwxfHxtaW5pbWFsaXN0JTIwY29zbWV0aWMlMjBib3R0bGUlMjBsaWZlc3R5bGV8ZW58MHx8fHwxNzc3NTA0MjU2fDA&ixlib=rb-4.1.0&q=85"
-                  alt="Mise en scène lifestyle"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="aspect-[4/5] overflow-hidden rounded-lg border border-surfaceborder -translate-y-6">
-                <img
-                  src="https://images.pexels.com/photos/12146871/pexels-photo-12146871.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
-                  alt="Variante couleur"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="aspect-[4/5] overflow-hidden rounded-lg border border-surfaceborder translate-y-2">
-                <img
-                  src="https://images.pexels.com/photos/755992/pexels-photo-755992.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
-                  alt="Embellissement"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            </div>
+            )}
           </div>
         </div>
       </section>
 
-      {/* Process */}
-      <section id="fonctionnement" className="border-t border-surfaceborder bg-surfacelight/60">
+      {/* Services tableau */}
+      <section
+        id="services"
+        className="bg-surfacelight/40 border-t border-surfaceborder"
+      >
         <div className="max-w-7xl mx-auto px-6 lg:px-12 py-20">
-          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-8 mb-12">
+          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-12">
             <div>
-              <p className="eyebrow">Fonctionnement</p>
+              <p className="eyebrow">Services</p>
               <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl text-anthracite mt-3 max-w-2xl">
-                Trois étapes, quatre rendus, zéro post-production.
+                Quatre transformations, un seul atelier.
               </h2>
             </div>
             <p className="text-sm text-mutedink max-w-sm">
-              Notre pipeline reproduit le travail d'un studio complet : détourage, direction artistique, colorimétrie et retouche — automatisés, non approximatifs.
+              Chaque service applique un traitement précis à votre image source. Combinez-les pour produire une série cohérente.
             </p>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-6">
-            {[
-              { n: "01", t: "Déposez l'image", d: "Glissez une photo au format JPEG, PNG ou WebP (jusqu'à 10 Mo)." },
-              { n: "02", t: "Lancez la production", d: "Nous préparons simultanément les quatre déclinaisons professionnelles." },
-              { n: "03", t: "Récupérez vos fichiers", d: "Téléchargez en PNG ou JPG, directement depuis votre espace." },
-            ].map((s) => (
-              <div
-                key={s.n}
-                className="card-sharp p-8 transition-transform duration-300 hover:-translate-y-1"
-              >
-                <p className="text-accentblue font-display text-5xl font-bold">{s.n}</p>
-                <p className="mt-6 font-display font-bold text-xl text-anthracite">{s.t}</p>
-                <p className="mt-2 text-sm text-mutedink leading-relaxed">{s.d}</p>
-              </div>
+          <div className="grid md:grid-cols-2 gap-6 lg:gap-8">
+            {SERVICES.map((s, i) => (
+              <ServiceCard
+                key={s.key}
+                service={s}
+                index={i}
+                onSelect={handleSelect}
+              />
             ))}
           </div>
         </div>
       </section>
 
-      {/* Deliverables */}
+      {/* How it works */}
       <section className="bg-white">
         <div className="max-w-7xl mx-auto px-6 lg:px-12 py-20">
           <div className="max-w-2xl mb-12">
-            <p className="eyebrow">Ce que vous recevez</p>
+            <p className="eyebrow">Fonctionnement</p>
             <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl text-anthracite mt-3">
-              Un catalogue cohérent, pas un générateur d'images.
+              Trois étapes, quatre rendus, zéro post-production.
             </h2>
           </div>
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-5">
-            {FEATURES.map((f, i) => (
+          <div className="grid md:grid-cols-3 gap-6">
+            {[
+              {
+                n: "01",
+                t: "Déposez ou capturez",
+                d: "Glissez un fichier JPG ou PNG (5 Mo max), ou utilisez la caméra de votre appareil.",
+              },
+              {
+                n: "02",
+                t: "Lancez la production",
+                d: "Nos modèles préparent simultanément les quatre déclinaisons.",
+              },
+              {
+                n: "03",
+                t: "Récupérez vos fichiers",
+                d: "Téléchargez en PNG ou JPG depuis votre tableau de bord.",
+              },
+            ].map((s) => (
               <div
-                key={f.key}
-                className="card-sharp p-6 flex flex-col gap-4 hover:-translate-y-1 transition-transform duration-300"
+                key={s.n}
+                className="card-sharp p-8 transition-transform duration-300 hover:-translate-y-1"
               >
-                <f.icon size={24} weight="thin" className="text-anthracite" />
-                <p className="eyebrow">0{i + 1}</p>
-                <p className="font-display font-bold text-lg text-anthracite">{f.title}</p>
-                <p className="text-sm text-mutedink leading-relaxed">{f.desc}</p>
+                <p className="text-accentblue font-display text-5xl font-bold">
+                  {s.n}
+                </p>
+                <p className="mt-6 font-display font-bold text-xl text-anthracite">
+                  {s.t}
+                </p>
+                <p className="mt-2 text-sm text-mutedink leading-relaxed">{s.d}</p>
               </div>
             ))}
           </div>
@@ -178,17 +260,19 @@ export default function Landing() {
       <section className="bg-anthracite text-white">
         <div className="max-w-7xl mx-auto px-6 lg:px-12 py-20 flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
           <div>
-            <p className="uppercase text-xs tracking-[0.18em] text-white/50 mb-4">Essai gratuit</p>
+            <p className="uppercase text-xs tracking-[0.18em] text-white/50 mb-4">
+              Essai gratuit
+            </p>
             <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl max-w-xl">
               Testez votre première série en moins d'une minute.
             </h2>
           </div>
           <Link
-            to="/inscription"
+            to={user ? "/studio" : "/inscription"}
             className="btn-primary"
             data-testid="cta-footer-signup"
           >
-            Créer mon compte
+            {user ? "Aller à l'atelier" : "Créer mon compte"}
             <ArrowRight size={16} weight="bold" />
           </Link>
         </div>
