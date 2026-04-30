@@ -77,6 +77,7 @@ export default function Dashboard() {
           <div className="card-sharp divide-y divide-surfaceborder" data-testid="dashboard-list">
             {items.map((g) => {
               const doneCount = g.variants.filter((v) => v.status === "done").length;
+              const totalCount = g.variants.length || 5;
               return (
                 <Link
                   key={g.id}
@@ -102,14 +103,14 @@ export default function Dashboard() {
                   <div className="hidden sm:block text-xs">
                     <span
                       className={`inline-flex items-center px-3 py-1 rounded-full ${
-                        doneCount === 4
+                        doneCount === totalCount
                           ? "bg-accentblue/10 text-accentblue"
                           : doneCount > 0
                           ? "bg-amber-50 text-amber-700"
                           : "bg-destructive/10 text-destructive"
                       }`}
                     >
-                      {doneCount}/4 rendus
+                      {doneCount}/{totalCount} rendus
                     </span>
                   </div>
                   <ArrowRight

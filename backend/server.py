@@ -244,6 +244,13 @@ class GenerationPublic(BaseModel):
 # Gemini Nano Banana image pipeline
 # ----------------------------------------------------------------------
 VARIANT_PROMPTS = {
+    "realistic_mannequin": (
+        "Place this exact garment or product on a realistic human model with a natural pose "
+        "and proportions, in a clean neutral studio environment with even lighting. The model "
+        "should look credible and editorial. Preserve every detail of the product — colors, "
+        "fabric textures, stitching, labels, logos, and proportions — with absolute fidelity. "
+        "Photorealistic e-commerce style. No text, no watermarks, no decorative props."
+    ),
     "ghost_mannequin": (
         "Retouch this product photograph. Remove the background completely and replace it "
         "with a clean, seamless, pure white studio backdrop. If the item is an apparel piece, "
@@ -274,6 +281,7 @@ VARIANT_PROMPTS = {
 }
 
 VARIANT_LABELS = {
+    "realistic_mannequin": "Mannequin réaliste",
     "ghost_mannequin": "Mannequin fantôme",
     "lifestyle": "Mise en scène lifestyle",
     "recolor": "Recolorisation",

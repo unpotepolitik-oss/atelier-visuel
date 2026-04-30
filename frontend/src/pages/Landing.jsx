@@ -5,25 +5,26 @@ import Footer from "../components/Footer";
 import { useAuth } from "../contexts/AuthContext";
 
 /**
- * Each service card is presented as a before/after pair of images.
- * Clicking a card sends the user into the upload flow (logged in)
- * or to the registration flow (logged out).
+ * Each module has its own dedicated illustration shipped under
+ * /public/assets/modules. The image MUST never be reused across modules.
  */
 const SERVICES = [
+  {
+    key: "realistic_mannequin",
+    title: "Mannequin réaliste",
+    subtitle: "Présentation portée",
+    description:
+      "Visualisez votre produit sur un mannequin réaliste et voyez-le prendre vie.",
+    image: "/assets/modules/mannequin-realite.jpg",
+    featured: true,
+  },
   {
     key: "ghost_mannequin",
     title: "Mannequin fantôme",
     subtitle: "Mannequin invisible 3D",
     description:
-      "Visualisez votre produit sur un mannequin réaliste et voyez-le prendre vie.",
-    before: {
-      url: "https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?auto=format&fit=crop&w=800&q=80",
-      alt: "Vêtement à plat sur fond clair",
-    },
-    after: {
-      url: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=800&q=80",
-      alt: "Vêtement présenté sur un mannequin invisible",
-    },
+      "Présentez vos vêtements avec un effet 3D invisible, idéal pour vos catalogues.",
+    image: "/assets/modules/mannequin-fantome.jpg",
   },
   {
     key: "lifestyle",
@@ -31,14 +32,7 @@ const SERVICES = [
     subtitle: "Décor narratif",
     description:
       "Créez des images lifestyle saisissantes qui racontent une histoire.",
-    before: {
-      url: "https://images.unsplash.com/photo-1681237398100-4d3b1618b6c4?crop=entropy&cs=srgb&fm=jpg&w=800&q=80",
-      alt: "Produit isolé sur fond neutre",
-    },
-    after: {
-      url: "https://images.unsplash.com/photo-1773565744218-d8d11de58362?crop=entropy&cs=srgb&fm=jpg&w=800&q=80",
-      alt: "Produit dans un décor lifestyle",
-    },
+    image: "/assets/modules/lifestyle.jpg",
   },
   {
     key: "recolor",
@@ -46,14 +40,7 @@ const SERVICES = [
     subtitle: "Changement de teinte",
     description:
       "Changez la couleur de votre produit, totalement ou partiellement.",
-    before: {
-      url: "https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?auto=format&fit=crop&w=800&q=80",
-      alt: "Vêtement turquoise",
-    },
-    after: {
-      url: "https://images.unsplash.com/photo-1602810316693-3667c854239a?auto=format&fit=crop&w=800&q=80",
-      alt: "Même vêtement en jaune",
-    },
+    image: "/assets/modules/recolorisation.jpg",
   },
   {
     key: "enhancement",
@@ -61,54 +48,55 @@ const SERVICES = [
     subtitle: "Qualité studio",
     description:
       "Obtenez une image de votre produit soignée et professionnelle.",
-    before: {
-      url: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80",
-      alt: "Photo amateur d'un produit",
-    },
-    after: {
-      url: "https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?auto=format&fit=crop&w=800&q=80",
-      alt: "Photo professionnelle du même produit",
-    },
+    image: "/assets/modules/embellissement.jpg",
   },
 ];
 
-function ServiceCard({ service, onSelect, index }) {
+function ServiceCard({ service, onSelect, index, featured }) {
   return (
     <article
-      className="card-sharp overflow-hidden flex flex-col group cursor-pointer transition-transform duration-300 hover:-translate-y-1"
+      className={`card-sharp overflow-hidden flex flex-col group cursor-pointer transition-transform duration-300 hover:-translate-y-1 ${
+        featured ? "lg:flex-row" : ""
+      }`}
       onClick={() => onSelect(service.key)}
       data-testid={`service-card-${service.key}`}
     >
-      {/* Before / after visual — two stacked images with a divider */}
-      <div className="grid grid-cols-2 gap-px bg-surfaceborder">
-        <figure className="relative bg-surfacelight">
-          <img
-            src={service.before.url}
-            alt={service.before.alt}
-            className="w-full aspect-[4/5] object-cover transition-transform duration-700 group-hover:scale-[1.02]"
-            loading="lazy"
-          />
-          <figcaption className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm text-anthracite text-[10px] uppercase tracking-[0.18em] font-medium px-2 py-1 rounded-sm">
-            Avant
-          </figcaption>
-        </figure>
-        <figure className="relative bg-surfacelight">
-          <img
-            src={service.after.url}
-            alt={service.after.alt}
-            className="w-full aspect-[4/5] object-cover transition-transform duration-700 group-hover:scale-[1.02]"
-            loading="lazy"
-          />
-          <figcaption className="absolute top-3 right-3 bg-anthracite text-white text-[10px] uppercase tracking-[0.18em] font-medium px-2 py-1 rounded-sm">
-            Après
-          </figcaption>
-        </figure>
-        <div className="absolute" />
+      <div
+        className={`relative bg-surfacelight ${
+          featured ? "lg:w-3/5" : ""
+        }`}
+      >
+        <img
+          src={service.image}
+          alt={service.title}
+          className={`w-full object-cover transition-transform duration-700 group-hover:scale-[1.02] ${
+            featured
+              ? "aspect-[4/3] lg:aspect-auto lg:h-full"
+              : "aspect-[4/3]"
+          }`}
+          loading="lazy"
+          data-testid={`service-image-${service.key}`}
+        />
+        {featured && (
+          <span className="absolute top-4 left-4 bg-accentblue text-white text-[10px] uppercase tracking-[0.18em] font-medium px-3 py-1.5 rounded-sm">
+            Nouveau module
+          </span>
+        )}
       </div>
 
-      <div className="p-6 lg:p-8 flex flex-col flex-1">
-        <p className="eyebrow">0{index + 1} — {service.subtitle}</p>
-        <h3 className="font-display text-2xl text-anthracite mt-3">
+      <div
+        className={`p-6 lg:p-8 flex flex-col flex-1 ${
+          featured ? "lg:justify-center" : ""
+        }`}
+      >
+        <p className="eyebrow">
+          0{index + 1} — {service.subtitle}
+        </p>
+        <h3
+          className={`font-display text-anthracite mt-3 ${
+            featured ? "text-3xl lg:text-4xl" : "text-2xl"
+          }`}
+        >
           {service.title}
         </h3>
         <p className="text-sm text-mutedink mt-3 leading-relaxed flex-1">
@@ -127,10 +115,14 @@ export default function Landing() {
   const { user } = useAuth();
   const navigate = useNavigate();
 
+  // Click → registration if guest, otherwise straight into the studio.
   const handleSelect = () => {
     if (user) navigate("/studio");
     else navigate("/inscription");
   };
+
+  const featured = SERVICES[0];
+  const others = SERVICES.slice(1);
 
   return (
     <div className="min-h-screen flex flex-col bg-white">
@@ -140,7 +132,9 @@ export default function Landing() {
       <section className="relative">
         <div className="grain" />
         <div className="max-w-7xl mx-auto px-6 lg:px-12 pt-16 pb-12 lg:pt-20 lg:pb-16">
-          <p className="eyebrow mb-5 animate-fade-up">Studio de production visuelle</p>
+          <p className="eyebrow mb-5 animate-fade-up">
+            Studio de production visuelle
+          </p>
           <h1
             className="font-display text-[40px] leading-[1.05] sm:text-5xl lg:text-6xl text-anthracite tracking-tight max-w-4xl animate-fade-up"
             style={{ animationDelay: "60ms" }}
@@ -154,7 +148,7 @@ export default function Landing() {
             className="mt-6 max-w-xl text-base leading-relaxed text-anthracite/70 animate-fade-up"
             style={{ animationDelay: "120ms" }}
           >
-            Sélectionnez un service ci-dessous, déposez ou capturez votre image, et obtenez une déclinaison prête à publier en moins d'une minute.
+            Sélectionnez un module ci-dessous, déposez ou capturez votre image, et obtenez une déclinaison prête à publier en moins d'une minute.
           </p>
           <div
             className="mt-8 flex flex-wrap items-center gap-3 animate-fade-up"
@@ -181,7 +175,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Services tableau */}
+      {/* Services */}
       <section
         id="services"
         className="bg-surfacelight/40 border-t border-surfaceborder"
@@ -189,22 +183,31 @@ export default function Landing() {
         <div className="max-w-7xl mx-auto px-6 lg:px-12 py-20">
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-12">
             <div>
-              <p className="eyebrow">Services</p>
+              <p className="eyebrow">Modules</p>
               <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl text-anthracite mt-3 max-w-2xl">
-                Quatre transformations, un seul atelier.
+                Cinq transformations, un seul atelier.
               </h2>
             </div>
             <p className="text-sm text-mutedink max-w-sm">
-              Chaque service applique un traitement précis à votre image source. Combinez-les pour produire une série cohérente.
+              Chaque module applique un traitement précis à votre image source. Combinez-les pour produire une série cohérente.
             </p>
           </div>
 
-          <div className="grid md:grid-cols-2 gap-6 lg:gap-8">
-            {SERVICES.map((s, i) => (
+          {/* Featured module */}
+          <ServiceCard
+            service={featured}
+            index={0}
+            featured
+            onSelect={handleSelect}
+          />
+
+          {/* Remaining modules in a 2-col grid */}
+          <div className="grid md:grid-cols-2 gap-6 lg:gap-8 mt-6 lg:mt-8">
+            {others.map((s, i) => (
               <ServiceCard
                 key={s.key}
                 service={s}
-                index={i}
+                index={i + 1}
                 onSelect={handleSelect}
               />
             ))}
@@ -218,7 +221,7 @@ export default function Landing() {
           <div className="max-w-2xl mb-12">
             <p className="eyebrow">Fonctionnement</p>
             <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl text-anthracite mt-3">
-              Trois étapes, quatre rendus, zéro post-production.
+              Trois étapes, cinq rendus, zéro post-production.
             </h2>
           </div>
           <div className="grid md:grid-cols-3 gap-6">
@@ -231,7 +234,7 @@ export default function Landing() {
               {
                 n: "02",
                 t: "Lancez la production",
-                d: "Nos modèles préparent simultanément les quatre déclinaisons.",
+                d: "Nos modèles préparent simultanément les cinq déclinaisons.",
               },
               {
                 n: "03",

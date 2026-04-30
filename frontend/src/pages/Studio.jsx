@@ -122,7 +122,7 @@ export default function Studio() {
               Lancez une nouvelle série.
             </h1>
             <p className="text-sm text-mutedink mt-3 max-w-lg">
-              Déposez ou capturez une image. Nous produisons quatre déclinaisons prêtes à publier.
+              Déposez ou capturez une image. Nous produisons cinq déclinaisons prêtes à publier.
             </p>
           </div>
           <div className="flex items-center gap-3 bg-surfacelight border border-surfaceborder rounded-md px-4 py-3 text-xs text-mutedink">
@@ -194,7 +194,7 @@ export default function Studio() {
                 <p className="text-sm text-mutedink mb-8">
                   {running
                     ? "Restez sur cette page. La production prend environ une minute."
-                    : "Quatre rendus seront préparés simultanément."}
+                    : "Cinq rendus seront préparés simultanément."}
                 </p>
                 <ul className="space-y-4">
                   {STEPS.map((s, i) => {
@@ -235,7 +235,7 @@ export default function Studio() {
                     className="btn-primary w-full mt-8"
                     data-testid="studio-start-btn"
                   >
-                    Produire les quatre rendus
+                    Produire les cinq rendus
                     <ArrowRight size={16} weight="bold" />
                   </button>
                 )}
